@@ -36,6 +36,61 @@ TEST(UserOutputControllerTest, PrintsTraceAndFindsTheLowestCostConfiguration) {
               std::string::npos);
 }
 
+TEST(UserOutputControllerTest, ExcludesLookFromPrintedAndSavedReports) {
+    mss::Configuration firstConfiguration;
+    firstConfiguration.set(mss::OperationName::Split, 2);
+    firstConfiguration.set(mss::OperationName::Add, 3);
+    firstConfiguration.set(mss::OperationName::Look, 100);
+    mss::Configuration secondConfiguration;
+    secondConfiguration.set(mss::OperationName::Split, 4);
+    secondConfiguration.set(mss::OperationName::Add, 3);
+
+    std::istringstream input;
+    std::ostringstream output;
+    mss::UserOutputController controller({firstConfiguration, secondConfiguration}, input, output);
+    const std::vector<mss::OperationName> trace = {
+        mss::OperationName::Look, mss::OperationName::Split, mss::OperationName::Look,
+        mss::OperationName::Add, mss::OperationName::Look};
+    controller.printTrace(trace, false);
+    const std::string printed = output.str();
+
+    EXPECT_EQ(printed.find("Look"), std::string::npos);
+    EXPECT_NE(printed.find("1. Split (RAM)"), std::string::npos);
+    EXPECT_NE(printed.find("2. Add (CPU)"), std::string::npos);
+    EXPECT_NE(printed.find("  1. Split : 2 (RAM)"), std::string::npos);
+    EXPECT_NE(printed.find("  2. Add : 3 (CPU)"), std::string::npos);
+    EXPECT_NE(printed.find("Configuration 1 : 5"), std::string::npos);
+    EXPECT_NE(printed.find("Sous-total RAM : 2"), std::string::npos);
+    EXPECT_NE(printed.find("Sous-total CPU : 3"), std::string::npos);
+    EXPECT_NE(printed.find("Configuration 2 : 7"), std::string::npos);
+    EXPECT_NE(printed.find("Meilleure configuration : 1 (cout : 5)"), std::string::npos);
+
+    const auto uniqueId = std::chrono::steady_clock::now().time_since_epoch().count();
+    const auto filePath = std::filesystem::temp_directory_path() /
+        ("mss_user_output_controller_no_look_" + std::to_string(uniqueId) + ".txt");
+    controller.outputTrace(trace, filePath);
+    std::ifstream savedFile(filePath);
+    const std::string contents((std::istreambuf_iterator<char>(savedFile)),
+                               std::istreambuf_iterator<char>());
+    savedFile.close();
+    std::filesystem::remove(filePath);
+    EXPECT_EQ(contents, printed);
+}
+
+TEST(UserOutputControllerTest, ReportsZeroCostForLookOnly) {
+    mss::Configuration configuration;
+    std::istringstream input;
+    std::ostringstream output;
+    mss::UserOutputController controller({configuration}, input, output);
+
+    controller.printTrace({mss::OperationName::Look}, false);
+
+    EXPECT_EQ(output.str().find("Look"), std::string::npos);
+    EXPECT_NE(output.str().find("Configuration 1 : 0"), std::string::npos);
+    EXPECT_NE(output.str().find("Sous-total RAM : 0"), std::string::npos);
+    EXPECT_NE(output.str().find("Meilleure configuration : 1 (cout : 0)"), std::string::npos);
+}
+
 TEST(UserOutputControllerTest, SavesTraceWhenTheUserAccepts) {
     mss::Configuration configuration;
     configuration.set(mss::OperationName::Rotate, 1);
