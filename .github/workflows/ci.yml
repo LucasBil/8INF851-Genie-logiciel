@@ -18,7 +18,7 @@ jobs:
         run: cmake --build build
       - name: Tests
         run: ctest --test-dir build --output-on-failure
-        
+
   release:
     needs: windows
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -30,7 +30,7 @@ jobs:
       - name: Install MinGW
         run: choco install mingw --no-progress -y
       - name: Configure (Release)
-        run: cmake -S . -B build-release -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release
+        run: cmake -S . -B build-release -G "MinGW Makefiles" -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS="-static -static-libgcc -static-libstdc++"
       - name: Build (Release)
         run: cmake --build build-release
       - name: Publier la release
