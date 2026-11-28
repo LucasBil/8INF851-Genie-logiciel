@@ -91,13 +91,21 @@ std::string buildReport(const std::vector<Configuration> &configurations,
         throw std::logic_error("Aucune configuration n'est active.");
     }
 
+    std::vector<OperationName> reportTrace;
+    reportTrace.reserve(trace.size());
+    for (const OperationName operation : trace) {
+        if (operation != OperationName::Look) {
+            reportTrace.push_back(operation);
+        }
+    }
+
     std::vector<long long> totals;
     totals.reserve(configurations.size());
     std::ostringstream report;
     report << "Trace d'execution :\n";
-    for (std::size_t index = 0; index < trace.size(); ++index) {
-        report << index + 1 << ". " << operationName(trace[index]) << " ("
-               << componentName(operationComponent(trace[index])) << ")\n";
+    for (std::size_t index = 0; index < reportTrace.size(); ++index) {
+        report << index + 1 << ". " << operationName(reportTrace[index]) << " ("
+               << componentName(operationComponent(reportTrace[index])) << ")\n";
     }
 
     for (std::size_t configurationIndex = 0; configurationIndex < configurations.size();
@@ -106,8 +114,8 @@ std::string buildReport(const std::vector<Configuration> &configurations,
         long long total = 0;
         std::vector<long long> componentTotals(3, 0);
         std::vector<int> operationCosts;
-        operationCosts.reserve(trace.size());
-        for (const OperationName operation : trace) {
+        operationCosts.reserve(reportTrace.size());
+        for (const OperationName operation : reportTrace) {
             const int cost = configuration.get(operation);
             operationCosts.push_back(cost);
             total += cost;
@@ -120,11 +128,11 @@ std::string buildReport(const std::vector<Configuration> &configurations,
         if (componentTotals[2] != 0) {
             report << "  Sous-total E/S : " << componentTotals[2] << '\n';
         }
-        for (std::size_t operationIndex = 0; operationIndex < trace.size(); ++operationIndex) {
+        for (std::size_t operationIndex = 0; operationIndex < reportTrace.size(); ++operationIndex) {
             report << "  " << operationIndex + 1 << ". "
-                   << operationName(trace[operationIndex]) << " : "
+                   << operationName(reportTrace[operationIndex]) << " : "
                    << operationCosts[operationIndex] << " ("
-                   << componentName(operationComponent(trace[operationIndex])) << ")\n";
+                   << componentName(operationComponent(reportTrace[operationIndex])) << ")\n";
         }
     }
 
